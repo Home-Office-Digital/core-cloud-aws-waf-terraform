@@ -23,7 +23,7 @@ permissions:
 jobs:
   checkov-scan:
     name: Run Checkov Scan
-    uses: UKHomeOffice/core-cloud-workflow-checkov-sast-scan/.github/workflows/checkov-scan-base.yaml@f514754d452759b473de7221f084ad11ab686cd8 #1.12.0
+    uses: Home-Office-Digital/core-cloud-workflow-checkov-sast-scan/.github/workflows/checkov-scan-base.yaml@f784ad62383723a06856bf5fb4ef1332ca25d8dc #1.22.3
     with:
       path: '.'
   sonarqube-scan:
