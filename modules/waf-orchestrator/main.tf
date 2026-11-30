@@ -406,6 +406,27 @@ resource "aws_wafv2_ip_set" "platform_emergency_block" {
 }
 
 ############################################################
+# HEALTH CHECK SOURCES (log filtering)
+############################################################
+resource "aws_wafv2_ip_set" "healthcheck_sources" {
+  count              = var.drop_healthcheck_logs ? 1 : 0
+  name               = "${var.name_prefix}-platform-healthcheck-sources"
+  description        = "Private source ranges for ELB health check log filtering"
+  scope              = "REGIONAL"
+  ip_address_version = "IPV4"
+  addresses          = var.healthcheck_source_cidrs
+
+  tags = merge(var.tags, {
+    "waf:policy" = "platform"
+    "waf:type"   = "healthcheck-sources"
+  })
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
+############################################################
 # PLATFORM EMERGENCY RULE GROUPS (FIRST + LAST)
 ############################################################
 module "platform_emergency_first" {
@@ -418,8 +439,9 @@ module "platform_emergency_first" {
   slot        = each.key
   kind        = "first"
 
-  block_ipset_arn = try(aws_wafv2_ip_set.platform_emergency_block[each.key].arn, null)
-  block_countries = each.value.block_countries
+  block_ipset_arn       = try(aws_wafv2_ip_set.platform_emergency_block[each.key].arn, null)
+  healthcheck_ipset_arn = try(aws_wafv2_ip_set.healthcheck_sources[0].arn, null)
+  block_countries       = each.value.block_countries
 
   tags = var.tags
 }
@@ -569,6 +591,7 @@ module "default_policies" {
   platform_emergency_last_rule_group_arn  = try(module.platform_emergency_last[each.value].rule_group_arn, null)
 
   waf_log_destination_arn = try(var.waf_log_destination_arn_by_slot[each.value], null)
+  drop_healthcheck_logs   = var.drop_healthcheck_logs
 
   optimize_unassociated_web_acl = local.optimize_unassociated_web_acl_by_slot[each.value]
 
@@ -634,6 +657,7 @@ module "tenant_policies" {
   platform_emergency_last_rule_group_arn  = try(module.platform_emergency_last[each.value.slot].rule_group_arn, null)
 
   waf_log_destination_arn = try(var.waf_log_destination_arn_by_slot[each.value.slot], null)
+  drop_healthcheck_logs   = var.drop_healthcheck_logs
 
   # Keep the historic tenant fallback (true). Regex used to run on the tenant
   # matrix object, so can(...) was always false and every tenant policy was true.

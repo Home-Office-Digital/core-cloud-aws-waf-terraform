@@ -48,6 +48,11 @@ variable "waf_log_destination_arn" {
   type        = string
   default     = null
 }
+variable "drop_healthcheck_logs" {
+  description = "Drop ELB health check requests from WAF logs. Needs waf_log_destination_arn and platform_emergency_first_rule_group_arn, whose rule group must have the platform-healthcheck-label rule. Only requests that are labelled platform:healthcheck AND finish with ALLOW are dropped, so blocked requests are always kept."
+  type        = bool
+  default     = false
+}
 
 ############################################################
 # Policy selector

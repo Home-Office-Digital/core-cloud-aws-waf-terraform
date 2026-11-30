@@ -90,6 +90,16 @@ variable "waf_log_destination_arn_by_slot" {
   type        = map(string)
   default     = {}
 }
+variable "drop_healthcheck_logs" {
+  description = "Drop ELB health check requests from WAF logs on every policy that has logging. Adds a COUNT labelling rule to each slot's emergency-first rule group and a logging filter (label AND ALLOW) to the FMS policies. Off by default."
+  type        = bool
+  default     = false
+}
+variable "healthcheck_source_cidrs" {
+  description = "Private source ranges a health check can come from. Requests from outside these ranges are never labelled, so a spoofed ELB-HealthChecker user agent from the internet stays in the logs."
+  type        = list(string)
+  default     = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10"]
+}
 
 variable "platform_include_account_ids" {
   description = "Account IDs merged into include_map on platform default policies that already use include_map (slot_config include_account_ids or include_orgunit_ids)."
