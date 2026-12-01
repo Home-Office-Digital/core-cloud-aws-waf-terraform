@@ -96,9 +96,14 @@ variable "drop_healthcheck_logs" {
   default     = false
 }
 variable "healthcheck_source_cidrs" {
-  description = "Private source ranges a health check can come from. Requests from outside these ranges are never labelled, so a spoofed ELB-HealthChecker user agent from the internet stays in the logs. Default is the four VPC ranges where health checks were observed (prod 10.251.0.0/16, central 10.252.0.0/16, notprod 10.111.0.0/16 and 10.67.0.0/16). A health check from a new range stays in the logs until its range is added here. It deliberately excludes 100.64.0.0/10, the EKS pod range, so a pod cannot hide its requests."
+  description = "Source ranges (CIDR) that ELB health checks come from. Required when drop_healthcheck_logs is true; there is no default, so set it from the caller's own network ranges. Requests from outside these ranges are never labelled, so a spoofed ELB-HealthChecker user agent from elsewhere stays in the logs. A health check from a range that is not listed also stays in the logs. Do not include the EKS pod range, so a pod cannot hide its requests."
   type        = list(string)
-  default     = ["10.251.0.0/16", "10.252.0.0/16", "10.111.0.0/16", "10.67.0.0/16"]
+  default     = []
+
+  validation {
+    condition     = alltrue([for c in var.healthcheck_source_cidrs : can(cidrnetmask(c))])
+    error_message = "healthcheck_source_cidrs must be valid IPv4 CIDR blocks, for example 10.1.0.0/16."
+  }
 }
 
 variable "platform_include_account_ids" {

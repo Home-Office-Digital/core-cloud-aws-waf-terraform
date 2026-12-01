@@ -558,6 +558,7 @@ run "drop_healthcheck_logs_creates_one_shared_ip_set" {
     aws_account_id        = "111122223333"
     slots                 = ["org-default", "alb-external-blue"]
     drop_healthcheck_logs = true
+    healthcheck_source_cidrs = ["10.1.0.0/16", "10.2.0.0/16"]
     slot_config = {
       org-default = {
         policy_selector          = "default"
@@ -587,8 +588,8 @@ run "drop_healthcheck_logs_creates_one_shared_ip_set" {
   }
 
   assert {
-    condition     = toset(aws_wafv2_ip_set.healthcheck_sources[0].addresses) == toset(["10.251.0.0/16", "10.252.0.0/16", "10.111.0.0/16", "10.67.0.0/16"])
-    error_message = "The IP set should default to the ranges where health checks were observed (four VPC /16 ranges; not the EKS pod range)."
+    condition     = toset(aws_wafv2_ip_set.healthcheck_sources[0].addresses) == toset(["10.1.0.0/16", "10.2.0.0/16"])
+    error_message = "The IP set should contain exactly the ranges the caller supplied."
   }
 }
 
@@ -620,4 +621,61 @@ run "healthcheck_log_filter_is_off_by_default" {
     condition     = length(aws_wafv2_ip_set.healthcheck_sources) == 0
     error_message = "No health check IP set should exist unless drop_healthcheck_logs is enabled."
   }
+}
+
+run "drop_healthcheck_logs_requires_source_ranges" {
+  command = plan
+
+  variables {
+    name_prefix           = "acme"
+    environment           = "prod"
+    aws_account_id        = "111122223333"
+    slots                 = ["org-default"]
+    drop_healthcheck_logs = true
+    slot_config = {
+      org-default = {
+        policy_selector          = "default"
+        enable_platform_baseline = false
+        enable_essential         = false
+        enable_anonymous_ip      = false
+        enable_bot_control       = false
+      }
+    }
+    platform = {
+      emergency = {}
+      baseline  = {}
+    }
+    tenants = {}
+  }
+
+  expect_failures = [aws_wafv2_ip_set.healthcheck_sources]
+}
+
+run "healthcheck_source_ranges_must_be_valid_cidrs" {
+  command = plan
+
+  variables {
+    name_prefix              = "acme"
+    environment              = "prod"
+    aws_account_id           = "111122223333"
+    slots                    = ["org-default"]
+    drop_healthcheck_logs    = true
+    healthcheck_source_cidrs = ["10.1.0.0"]
+    slot_config = {
+      org-default = {
+        policy_selector          = "default"
+        enable_platform_baseline = false
+        enable_essential         = false
+        enable_anonymous_ip      = false
+        enable_bot_control       = false
+      }
+    }
+    platform = {
+      emergency = {}
+      baseline  = {}
+    }
+    tenants = {}
+  }
+
+  expect_failures = [var.healthcheck_source_cidrs]
 }

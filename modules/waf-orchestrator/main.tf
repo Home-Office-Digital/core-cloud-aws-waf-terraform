@@ -423,6 +423,11 @@ resource "aws_wafv2_ip_set" "healthcheck_sources" {
 
   lifecycle {
     create_before_destroy = true
+
+    precondition {
+      condition     = length(var.healthcheck_source_cidrs) > 0
+      error_message = "drop_healthcheck_logs needs healthcheck_source_cidrs: list the source ranges ELB health checks come from."
+    }
   }
 }
 
