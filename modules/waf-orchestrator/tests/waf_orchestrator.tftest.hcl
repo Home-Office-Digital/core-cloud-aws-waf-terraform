@@ -587,8 +587,8 @@ run "drop_healthcheck_logs_creates_one_shared_ip_set" {
   }
 
   assert {
-    condition     = toset(aws_wafv2_ip_set.healthcheck_sources[0].addresses) == toset(["10.0.0.0/8"])
-    error_message = "The IP set should default to the ranges where health checks were observed (not the EKS pod range or 192.168.0.0/16)."
+    condition     = toset(aws_wafv2_ip_set.healthcheck_sources[0].addresses) == toset(["10.251.0.0/16", "10.252.0.0/16", "10.111.0.0/16", "10.67.0.0/16"])
+    error_message = "The IP set should default to the ranges where health checks were observed (four VPC /16 ranges; not the EKS pod range)."
   }
 }
 

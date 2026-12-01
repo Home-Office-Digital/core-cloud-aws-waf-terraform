@@ -96,9 +96,9 @@ variable "drop_healthcheck_logs" {
   default     = false
 }
 variable "healthcheck_source_cidrs" {
-  description = "Private source ranges a health check can come from. Requests from outside these ranges are never labelled, so a spoofed ELB-HealthChecker user agent from the internet stays in the logs. Default is 10.0.0.0/8, the VPC range where health checks were observed. It deliberately excludes 100.64.0.0/10, the EKS pod range, so a pod cannot hide its requests."
+  description = "Private source ranges a health check can come from. Requests from outside these ranges are never labelled, so a spoofed ELB-HealthChecker user agent from the internet stays in the logs. Default is the four VPC ranges where health checks were observed (prod 10.251.0.0/16, central 10.252.0.0/16, notprod 10.111.0.0/16 and 10.67.0.0/16). A health check from a new range stays in the logs until its range is added here. It deliberately excludes 100.64.0.0/10, the EKS pod range, so a pod cannot hide its requests."
   type        = list(string)
-  default     = ["10.0.0.0/8"]
+  default     = ["10.251.0.0/16", "10.252.0.0/16", "10.111.0.0/16", "10.67.0.0/16"]
 }
 
 variable "platform_include_account_ids" {
