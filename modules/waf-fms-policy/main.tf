@@ -1,11 +1,40 @@
 locals {
+  # Fully qualified label added by the emergency-first rule group:
+  # awswaf:<account>:rulegroup:<rule group name>:platform:healthcheck
+  healthcheck_rg_parts = (
+    var.platform_emergency_first_rule_group_arn == null
+    ? null
+    : try(regex("^arn:aws[a-z-]*:wafv2:[^:]+:([0-9]{12}):regional/rulegroup/([^/]+)/", var.platform_emergency_first_rule_group_arn), null)
+  )
+  healthcheck_label = (
+    local.healthcheck_rg_parts == null
+    ? null
+    : "awswaf:${local.healthcheck_rg_parts[0]}:rulegroup:${local.healthcheck_rg_parts[1]}:platform:healthcheck"
+  )
+  logging_filter_configs = (
+    var.drop_healthcheck_logs && local.healthcheck_label != null
+    ? {
+      defaultBehavior = "KEEP"
+      filters = [
+        {
+          behavior    = "DROP"
+          requirement = "MEETS_ALL"
+          conditions = [
+            { labelNameCondition = local.healthcheck_label },
+            { actionCondition = "ALLOW" },
+          ]
+        }
+      ]
+    }
+    : null
+  )
   logging_config = (
     var.waf_log_destination_arn != null
     ? {
       loggingConfiguration = {
         logDestinationConfigs = [var.waf_log_destination_arn]
         redactedFields        = []
-        loggingFilterConfigs  = null
+        loggingFilterConfigs  = local.logging_filter_configs
       }
     }
     : {}

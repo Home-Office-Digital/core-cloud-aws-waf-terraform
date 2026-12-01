@@ -90,6 +90,21 @@ variable "waf_log_destination_arn_by_slot" {
   type        = map(string)
   default     = {}
 }
+variable "drop_healthcheck_logs" {
+  description = "Drop ELB health check requests from WAF logs on every policy that has logging. Adds a COUNT labelling rule to each slot's emergency-first rule group and a logging filter (label AND ALLOW) to the FMS policies. Off by default."
+  type        = bool
+  default     = false
+}
+variable "healthcheck_source_cidrs" {
+  description = "Source ranges (CIDR) that ELB health checks come from. Required when drop_healthcheck_logs is true; there is no default, so set it from the caller's own network ranges. Requests from outside these ranges are never labelled, so a spoofed ELB-HealthChecker user agent from elsewhere stays in the logs. A health check from a range that is not listed also stays in the logs. Do not include the EKS pod range, so a pod cannot hide its requests."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for c in var.healthcheck_source_cidrs : can(cidrnetmask(c))])
+    error_message = "healthcheck_source_cidrs must be valid IPv4 CIDR blocks, for example 10.1.0.0/16."
+  }
+}
 
 variable "platform_include_account_ids" {
   description = "Account IDs merged into include_map on platform default policies that already use include_map (slot_config include_account_ids or include_orgunit_ids)."
