@@ -350,6 +350,22 @@ run "healthcheck_logs_dropped_with_fully_qualified_label" {
     error_message = "The health check filter must DROP matching logs."
   }
 
+  # MEETS_ANY would drop every allowed request and every labelled blocked request.
+  assert {
+    condition = (
+      jsondecode(aws_fms_policy.this.security_service_policy_data[0].managed_service_data).loggingConfiguration.loggingFilterConfigs.filters[0].requirement == "MEETS_ALL"
+    )
+    error_message = "The filter must use MEETS_ALL so that a request is dropped only when it has the label AND ends with ALLOW."
+  }
+
+  assert {
+    condition = (
+      length(jsondecode(aws_fms_policy.this.security_service_policy_data[0].managed_service_data).loggingConfiguration.loggingFilterConfigs.filters) == 1 &&
+      length(jsondecode(aws_fms_policy.this.security_service_policy_data[0].managed_service_data).loggingConfiguration.loggingFilterConfigs.filters[0].conditions) == 2
+    )
+    error_message = "There must be exactly one filter with exactly two conditions (label and ALLOW)."
+  }
+
   assert {
     condition = contains(
       [for c in jsondecode(aws_fms_policy.this.security_service_policy_data[0].managed_service_data).loggingConfiguration.loggingFilterConfigs.filters[0].conditions : try(c.labelNameCondition, "")],

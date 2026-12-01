@@ -76,6 +76,58 @@ run "healthcheck_label_rule_added_on_first_group_only" {
     condition     = [for r in aws_wafv2_rule_group.this.rule : r.priority][0] == 3
     error_message = "The labelling rule must not collide with the block rules (priorities 1 and 2)."
   }
+
+  # The rule must only LABEL: COUNT, never allow, block, captcha or challenge.
+  assert {
+    condition = (
+      length(one(aws_wafv2_rule_group.this.rule).action[0].count) == 1 &&
+      length(one(aws_wafv2_rule_group.this.rule).action[0].allow) == 0 &&
+      length(one(aws_wafv2_rule_group.this.rule).action[0].block) == 0 &&
+      length(one(aws_wafv2_rule_group.this.rule).action[0].captcha) == 0 &&
+      length(one(aws_wafv2_rule_group.this.rule).action[0].challenge) == 0
+    )
+    error_message = "The labelling rule must use COUNT only. Any terminating action would skip the later security rules."
+  }
+
+  assert {
+    condition = (
+      length(one(aws_wafv2_rule_group.this.rule).rule_label) == 1 &&
+      one(one(aws_wafv2_rule_group.this.rule).rule_label).name == "platform:healthcheck"
+    )
+    error_message = "The rule must emit exactly the platform:healthcheck label the logging filter looks for."
+  }
+
+  # All three conditions must be AND-ed: source IP set, GET, ELB-HealthChecker user agent.
+  assert {
+    condition = length(one(aws_wafv2_rule_group.this.rule).statement[0].and_statement[0].statement) == 3
+    error_message = "The rule must AND exactly three conditions (source IP set, method, user agent)."
+  }
+
+  assert {
+    condition = (
+      length(one(aws_wafv2_rule_group.this.rule).statement[0].and_statement[0].statement[0].ip_set_reference_statement) == 1 &&
+      one(aws_wafv2_rule_group.this.rule).statement[0].and_statement[0].statement[0].ip_set_reference_statement[0].arn == var.healthcheck_ipset_arn
+    )
+    error_message = "The source must be restricted to the supplied IP set, so an internet client cannot get the log-suppression label by spoofing the user agent."
+  }
+
+  assert {
+    condition = (
+      one(aws_wafv2_rule_group.this.rule).statement[0].and_statement[0].statement[1].byte_match_statement[0].search_string == "GET" &&
+      one(aws_wafv2_rule_group.this.rule).statement[0].and_statement[0].statement[1].byte_match_statement[0].positional_constraint == "EXACTLY" &&
+      length(one(aws_wafv2_rule_group.this.rule).statement[0].and_statement[0].statement[1].byte_match_statement[0].field_to_match[0].method) == 1
+    )
+    error_message = "The method condition must be an exact GET match on the request method."
+  }
+
+  assert {
+    condition = (
+      one(aws_wafv2_rule_group.this.rule).statement[0].and_statement[0].statement[2].byte_match_statement[0].search_string == "ELB-HealthChecker/" &&
+      one(aws_wafv2_rule_group.this.rule).statement[0].and_statement[0].statement[2].byte_match_statement[0].positional_constraint == "STARTS_WITH" &&
+      one(aws_wafv2_rule_group.this.rule).statement[0].and_statement[0].statement[2].byte_match_statement[0].field_to_match[0].single_header[0].name == "user-agent"
+    )
+    error_message = "The user agent condition must be STARTS_WITH ELB-HealthChecker/ on the user-agent header."
+  }
 }
 
 run "healthcheck_label_rule_not_added_on_last_group" {
