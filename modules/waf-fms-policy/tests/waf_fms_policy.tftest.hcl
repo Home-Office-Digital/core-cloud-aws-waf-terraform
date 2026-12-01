@@ -322,3 +322,68 @@ run "default_include_requires_coverage_tag" {
     error_message = "Include-mode platform policies must require waf:coverage=custom plus selector/slot tags."
   }
 }
+run "healthcheck_logs_dropped_with_fully_qualified_label" {
+  command = plan
+
+  variables {
+    name_prefix                             = "acme"
+    environment                             = "prod"
+    slot                                    = "org-default"
+    policy_selector                         = "default"
+    essential_rule_group_arn                = "arn:aws:wafv2:us-east-1:111122223333:regional/rulegroup/essential/12345678-1234-1234-1234-123456789012"
+    platform_emergency_first_rule_group_arn = "arn:aws:wafv2:eu-west-2:111122223333:regional/rulegroup/acme-platform-emergency-first-org-default/12345678-1234-1234-1234-123456789012"
+    waf_log_destination_arn                 = "arn:aws:firehose:eu-west-2:111122223333:deliverystream/aws-waf-logs-acme"
+    drop_healthcheck_logs                   = true
+  }
+
+  assert {
+    condition = (
+      jsondecode(aws_fms_policy.this.security_service_policy_data[0].managed_service_data).loggingConfiguration.loggingFilterConfigs.defaultBehavior == "KEEP"
+    )
+    error_message = "Everything else must still be kept by default."
+  }
+
+  assert {
+    condition = (
+      jsondecode(aws_fms_policy.this.security_service_policy_data[0].managed_service_data).loggingConfiguration.loggingFilterConfigs.filters[0].behavior == "DROP"
+    )
+    error_message = "The health check filter must DROP matching logs."
+  }
+
+  assert {
+    condition = contains(
+      [for c in jsondecode(aws_fms_policy.this.security_service_policy_data[0].managed_service_data).loggingConfiguration.loggingFilterConfigs.filters[0].conditions : try(c.labelNameCondition, "")],
+      "awswaf:111122223333:rulegroup:acme-platform-emergency-first-org-default:platform:healthcheck"
+    )
+    error_message = "The label condition must be the fully qualified label of the emergency-first rule group."
+  }
+
+  assert {
+    condition = contains(
+      [for c in jsondecode(aws_fms_policy.this.security_service_policy_data[0].managed_service_data).loggingConfiguration.loggingFilterConfigs.filters[0].conditions : try(c.actionCondition, "")],
+      "ALLOW"
+    )
+    error_message = "Only requests that end with ALLOW may be dropped, so blocked requests stay in the logs."
+  }
+}
+
+run "healthcheck_logs_kept_by_default" {
+  command = plan
+
+  variables {
+    name_prefix                             = "acme"
+    environment                             = "prod"
+    slot                                    = "org-default"
+    policy_selector                         = "default"
+    essential_rule_group_arn                = "arn:aws:wafv2:us-east-1:111122223333:regional/rulegroup/essential/12345678-1234-1234-1234-123456789012"
+    platform_emergency_first_rule_group_arn = "arn:aws:wafv2:eu-west-2:111122223333:regional/rulegroup/acme-platform-emergency-first-org-default/12345678-1234-1234-1234-123456789012"
+    waf_log_destination_arn                 = "arn:aws:firehose:eu-west-2:111122223333:deliverystream/aws-waf-logs-acme"
+  }
+
+  assert {
+    condition = (
+      jsondecode(aws_fms_policy.this.security_service_policy_data[0].managed_service_data).loggingConfiguration.loggingFilterConfigs == null
+    )
+    error_message = "Without drop_healthcheck_logs there must be no logging filter."
+  }
+}

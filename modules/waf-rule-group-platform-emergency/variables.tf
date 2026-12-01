@@ -31,3 +31,8 @@ variable "environment" {
   description = "Environment identifier (dev/prod)."
   type        = string
 }
+variable "healthcheck_ipset_arn" {
+  description = "IP set of private source ranges. When set and kind is \"first\", adds a COUNT rule that labels ELB health checks (platform:healthcheck) so they can be dropped from WAF logs. Null disables the rule."
+  type        = string
+  default     = null
+}

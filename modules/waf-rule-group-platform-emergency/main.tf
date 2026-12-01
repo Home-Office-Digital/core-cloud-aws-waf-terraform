@@ -56,6 +56,64 @@ resource "aws_wafv2_rule_group" "this" {
     }
   }
 
+  # ELB health check label (log filtering only, never blocks or allows).
+  # Requires a private source address, so an internet client that spoofs the
+  # ELB-HealthChecker user agent is not labelled and stays in the logs.
+  dynamic "rule" {
+    for_each = (var.kind == "first" && var.healthcheck_ipset_arn != null) ? [1] : []
+    content {
+      name     = "platform-healthcheck-label"
+      priority = 3
+      action {
+        count {}
+      }
+      rule_label {
+        name = "platform:healthcheck"
+      }
+      statement {
+        and_statement {
+          statement {
+            ip_set_reference_statement {
+              arn = var.healthcheck_ipset_arn
+            }
+          }
+          statement {
+            byte_match_statement {
+              search_string         = "GET"
+              positional_constraint = "EXACTLY"
+              field_to_match {
+                method {}
+              }
+              text_transformation {
+                priority = 0
+                type     = "NONE"
+              }
+            }
+          }
+          statement {
+            byte_match_statement {
+              search_string         = "ELB-HealthChecker/"
+              positional_constraint = "STARTS_WITH"
+              field_to_match {
+                single_header {
+                  name = "user-agent"
+                }
+              }
+              text_transformation {
+                priority = 0
+                type     = "NONE"
+              }
+            }
+          }
+        }
+      }
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "platform_healthcheck_label_${var.slot}"
+        sampled_requests_enabled   = false
+      }
+    }
+  }
   visibility_config {
     cloudwatch_metrics_enabled = true
     metric_name                = "platform_emergency_${var.kind}_${var.slot}"
