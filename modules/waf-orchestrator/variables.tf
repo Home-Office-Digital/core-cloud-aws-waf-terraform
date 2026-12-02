@@ -36,6 +36,7 @@ variable "slot_config" {
     resource_type_list            = optional(list(string))
     enable_platform_baseline      = optional(bool)
     enable_essential              = optional(bool)
+    essential_action_mode         = optional(string)
     enable_layer7_ddos            = optional(bool)
     enable_core_rule_set          = optional(bool)
     core_rule_set_override_action = optional(string)

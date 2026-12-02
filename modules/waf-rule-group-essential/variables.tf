@@ -62,3 +62,12 @@ variable "trusted_path_label_key" {
   type        = string
   default     = null
 }
+variable "action_mode" {
+  type        = string
+  default     = "block"
+  description = "Action for the rate and body-size rules: block or count. Use count to see what the rules would block before enforcing them."
+  validation {
+    condition     = contains(["block", "count"], var.action_mode)
+    error_message = "action_mode must be block or count."
+  }
+}

@@ -679,3 +679,45 @@ run "healthcheck_source_ranges_must_be_valid_cidrs" {
 
   expect_failures = [var.healthcheck_source_cidrs]
 }
+run "essential_action_mode_is_forwarded_per_slot" {
+  command = plan
+  variables {
+    name_prefix    = "acme"
+    environment    = "dev"
+    aws_account_id = "111122223333"
+    slots          = ["enforce", "observe", "unset"]
+    slot_config = {
+      enforce = {
+        policy_selector       = "default_include"
+        enable_essential      = true
+        essential_action_mode = "block"
+      }
+      observe = {
+        policy_selector       = "default_include"
+        enable_essential      = true
+        essential_action_mode = "count"
+      }
+      unset = {
+        policy_selector  = "default_include"
+        enable_essential = true
+      }
+    }
+    platform = {
+      emergency = {}
+      baseline  = {}
+    }
+    tenants = {}
+  }
+  assert {
+    condition     = module.essential_rule_groups["enforce"].action_mode == "block"
+    error_message = "A slot set to block should block."
+  }
+  assert {
+    condition     = module.essential_rule_groups["observe"].action_mode == "count"
+    error_message = "A slot set to count should count."
+  }
+  assert {
+    condition     = module.essential_rule_groups["unset"].action_mode == "block"
+    error_message = "A slot with no essential_action_mode must keep blocking."
+  }
+}

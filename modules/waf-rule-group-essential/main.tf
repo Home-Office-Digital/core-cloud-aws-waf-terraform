@@ -30,7 +30,14 @@ resource "aws_wafv2_rule_group" "this" {
       priority = 10
 
       action {
-        block {}
+        dynamic "block" {
+          for_each = var.action_mode == "block" ? [1] : []
+          content {}
+        }
+        dynamic "count" {
+          for_each = var.action_mode == "count" ? [1] : []
+          content {}
+        }
       }
 
       statement {
@@ -70,7 +77,14 @@ resource "aws_wafv2_rule_group" "this" {
       priority = 20
 
       action {
-        block {}
+        dynamic "block" {
+          for_each = var.action_mode == "block" ? [1] : []
+          content {}
+        }
+        dynamic "count" {
+          for_each = var.action_mode == "count" ? [1] : []
+          content {}
+        }
       }
 
       statement {
@@ -129,7 +143,14 @@ resource "aws_wafv2_rule_group" "this" {
       priority = 30
 
       action {
-        block {}
+        dynamic "block" {
+          for_each = var.action_mode == "block" ? [1] : []
+          content {}
+        }
+        dynamic "count" {
+          for_each = var.action_mode == "count" ? [1] : []
+          content {}
+        }
       }
 
       statement {
@@ -236,7 +257,14 @@ resource "aws_wafv2_rule_group" "this" {
       priority = 40
 
       action {
-        block {}
+        dynamic "block" {
+          for_each = var.action_mode == "block" ? [1] : []
+          content {}
+        }
+        dynamic "count" {
+          for_each = var.action_mode == "count" ? [1] : []
+          content {}
+        }
       }
 
       statement {
