@@ -272,6 +272,7 @@ module "essential_rule_groups" {
   source = "../waf-rule-group-essential"
 
   for_each = local.slots_with_essential
+  action_mode = coalesce(try(var.slot_config[each.value].essential_action_mode, null), "block")
 
   name_prefix = var.name_prefix
   environment = var.environment
